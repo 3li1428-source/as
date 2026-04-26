@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الإشراف التربوي - النطاق السادس</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <style>
+        @font-face { font-family: 'Sakkal Majalla'; src: local('Sakkal Majalla'); }
+        :root { --moe-green: #007a53; --moe-gold: #a68952; --dark-green: #004d35; }
+
+        body {
+            font-family: 'Sakkal Majalla', 'Segoe UI', Tahoma, sans-serif;
+            background-color: #ffffff;
+            margin: 0; padding: 0; color: #1e293b; font-size: 22px; line-height: 1.4;
+        }
+
+        /* ترويسة محسنة لعدم الاختفاء */
+        .main-header {
+            background: linear-gradient(135deg, var(--dark-green), var(--moe-green));
+            color: white; padding: 20px 10px; border-bottom: 5px solid var(--moe-gold);
+            text-align: center; width: 100%; box-sizing: border-box;
+        }
+        .main-header h1 { margin: 0; font-size: 26px; font-weight: bold; }
+        .main-header h2 { margin: 5px 0 0; font-size: 22px; color: var(--moe-gold); }
+
+        .container { width: 96%; margin: 15px auto; max-width: 1200px; }
+
+        /* إحصائيات */
+        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0; text-align: center; border-top: 4px solid var(--moe-gold); }
+
+        /* أزرار */
+        .action-btns { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn { 
+            padding: 8px 20px; border-radius: 5px; cursor: pointer; border: none;
+            font-family: 'Sakkal Majalla'; font-size: 20px; font-weight: bold;
+            display: inline-flex; align-items: center; gap: 8px; transition: 0.3s;
+        }
+        .btn-admin { background: #334155; color: white; }
+        .btn-excel { background: #217346; color: white; }
+        .btn-add { background: var(--moe-green); color: white; width: 100%; justify-content: center; margin-top: 10px; }
+
+        /* لوحة الإدارة المعدلة */
+        #adminArea { display: none; background: #fff; padding: 20px; border: 2px solid var(--moe-green); border-radius: 10px; margin-bottom: 20px; }
+        .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        input, select { padding: 8px; font-family: 'Sakkal Majalla'; font-size: 19px; border: 1px solid #cbd5e1; border-radius: 5px; width: 100%; box-sizing: border-box; }
+
+        /* نافذة طلب الرمز (مودال داخلي) */
+        #loginOverlay {
+            display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .login-box { background: white; padding: 25px; border-radius: 10px; text-align: center; border-top: 5px solid var(--moe-gold); width: 300px; }
+
+        /* الجدول */
+        .table-container { width: 100%; overflow-x: auto; background: white; border-radius: 8px; border: 1px solid #e2e8f0; }
+        table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        th { background: #f1f5f9; padding: 12px; font-size: 20px; text-align: right; color: var(--dark-green); border-bottom: 2px solid #cbd5e1; }
+        td { padding: 10px; border-bottom: 1px solid #f1f5f9; font-size: 19px; }
+
+        /* التنسيقات اللونية */
+        .badge { padding: 4px 12px; border-radius: 20px; color: white; font-size: 17px; font-weight: bold; }
+        .pending { background: #f59e0b; } .working { background: #3b82f6; } .done { background: #10b981; }
+
+        .progress-container { width: 100%; background: #e2e8f0; height: 12px; border-radius: 6px; margin-top: 8px; overflow: hidden; }
+        .progress-bar { height: 100%; background: var(--moe-green); width: 0%; transition: 0.5s; }
+    </style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h3 style="margin-top:0;">دخول الإدارة</h3>
+        <input type="password" id="pinInput" placeholder="أدخل الرمز السرّي" style="text-align:center;">
+        <div style="margin-top:15px; display:flex; gap:10px;">
+            <button onclick="window.verifyPin()" class="btn btn-add" style="margin:0;">دخول</button>
+            <button onclick="document.getElementById('loginOverlay').style.display='none'" class="btn" style="background:#eee; margin:0;">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<header class="main-header">
+    <h1>وزارة التعليم - الإدارة العامة للتعليم بمنطقة الرياض</h1>
+    <h2>قسم الإشراف التربوي - النطاق السادس</h2>
+    <div id="displayDate" style="font-size: 18px; margin-top: 8px; opacity: 0.9;"></div>
+</header>
+
+<div class="container">
+    <div class="stats-row">
+        <div class="stat-card">
+            <span>مؤشر الإنجاز العام</span>
+            <div class="progress-container"><div id="bar" class="progress-bar"></div></div>
+            <b id="percLabel" style="color:var(--moe-green)">0%</b>
+        </div>
+        <div class="stat-card">
+            <span>عدد المهام الحالية</span>
+            <div id="countLabel" style="font-size: 30px; font-weight: bold; color: var(--dark-green);">0</div>
+        </div>
+    </div>
+
+    <div class="action-btns">
+        <button onclick="window.openLogin()" class="btn btn-admin"><i class="fas fa-user-shield"></i> لوحة التحكم</button>
+        <button onclick="window.exportExcel()" class="btn btn-excel"><i class="fas fa-file-excel"></i> تصدير إكسل</button>
+    </div>
+
+    <div id="adminArea">
+        <div class="grid-form">
+            <div style="border-left: 2px solid #eee; padding-left: 15px;">
+                <b style="color:var(--moe-green)">إضافة تكليف:</b>
+                <select id="staffList" style="margin-top:10px;"></select>
+                <input type="text" id="taskInput" placeholder="ما هي المهمة؟" style="margin-top:10px;">
+                <div style="display:flex; gap:5px; margin-top:10px;">
+                    <div style="flex:1"><small>التكليف (اختياري)</small><input type="date" id="dateS"></div>
+                    <div style="flex:1"><small>الاستحقاق (إلزامي)</small><input type="date" id="dateE"></div>
+                </div>
+                <button onclick="window.saveNewTask()" class="btn btn-add">حفظ المهمة في النظام</button>
+            </div>
+            <div>
+                <b>إضافة موظف جديد:</b>
+                <input type="text" id="newMember" placeholder="اسم الموظف..." style="margin-top:10px;">
+                <button onclick="window.addMember()" class="btn" style="background:#475569; color:white; width:100%; margin-top:10px; justify-content:center;">تحديث القائمة</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>الموظف</th>
+                    <th>المهمة</th>
+                    <th>التكليف</th>
+                    <th>الاستحقاق</th>
+                    <th>الحالة</th>
+                    <th>تحديث</th>
+                    <th class="adm-col" style="display:none;">إجراء</th>
+                </tr>
+            </thead>
+            <tbody id="dataGrid"></tbody>
+        </table>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, updateDoc, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCFoJk4k_6ne7ooJ7FXn9nkisbaXEo9Gpc",
+        authDomain: "saad-7f389.firebaseapp.com",
+        projectId: "saad-7f389",
+        storageBucket: "saad-7f389.firebasestorage.app",
+        messagingSenderId: "177663898703",
+        appId: "1:177663898703:web:5ce418ec03e624e5eda63a"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let members = JSON.parse(localStorage.getItem('n6_members')) || ["أحمد المنصور", "سعد الركبان", "بندر العتيبي"];
+    let isLocked = true;
+    let dbTasks = [];
+
+    // --- الوظائف العامة المرتبطة بالنافذة ---
+
+    window.openLogin = () => {
+        if(isLocked) {
+            document.getElementById('loginOverlay').style.display = 'flex';
+        } else {
+            isLocked = true;
+            document.getElementById('adminArea').style.display = 'none';
+            refreshUI(dbTasks);
+        }
+    };
+
+    window.verifyPin = () => {
+        const pin = document.getElementById('pinInput').value;
+        if(pin === "7013") {
+            isLocked = false;
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('adminArea').style.display = 'block';
+            document.getElementById('pinInput').value = "";
+            refreshUI(dbTasks);
+        } else { alert("الرمز غير صحيح"); }
+    };
+
+    window.addMember = () => {
+        let val = document.getElementById('newMember').value.trim();
+        if(val) {
+            members.push(val);
+            localStorage.setItem('n6_members', JSON.stringify(members));
+            updateDropdown();
+            document.getElementById('newMember').value = "";
+            alert("تم التحديث");
+        }
+    };
+
+    window.saveNewTask = async () => {
+        const name = document.getElementById('staffList').value;
+        const task = document.getElementById('taskInput').value;
+        const s = document.getElementById('dateS').value || "-";
+        const e = document.getElementById('dateE').value;
+
+        if(!task || !e) return alert("الوصف والتاريخ النهائي مطلوبان");
+
+        await addDoc(collection(db, "tasks"), {
+            name, task, start: s, end: e, status: 'pending', created: new Date()
+        });
+        document.getElementById('taskInput').value = "";
+    };
+
+    window.changeStatus = async (id, val) => {
+        await updateDoc(doc(db, "tasks", id), { status: val });
+    };
+
+    window.deleteTask = async (id) => {
+        if(confirm("حذف نهائي؟")) await deleteDoc(doc(db, "tasks", id));
+    };
+
+    window.exportExcel = () => {
+        const rows = dbTasks.map(({id, created, ...rest}) => rest);
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "التقرير");
+        XLSX.writeFile(wb, "Reporting_N6.xlsx");
+    };
+
+    function updateDropdown() {
+        document.getElementById('staffList').innerHTML = members.map(m => `<option>${m}</option>`).join('');
+    }
+
+    // --- مزامنة البيانات ---
+    onSnapshot(query(collection(db, "tasks"), orderBy("created", "desc")), (snap) => {
+        dbTasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        refreshUI(dbTasks);
+    });
+
+    function refreshUI(tasks) {
+        const grid = document.getElementById('dataGrid');
+        let doneCount = 0;
+
+        grid.innerHTML = tasks.map(t => {
+            if(t.status === 'done') doneCount++;
+            const stMap = { 'pending': ['انتظار', 'pending'], 'working': ['جاري', 'working'], 'done': ['نفذ', 'done'] };
+            
+            return `<tr>
+                <td><b>${t.name}</b></td>
+                <td style="font-size:17px;">${t.task}</td>
+                <td>${t.start}</td>
+                <td><b>${t.end}</b></td>
+                <td><span class="badge ${stMap[t.status][1]}">${stMap[t.status][0]}</span></td>
+                <td>
+                    <select onchange="window.changeStatus('${t.id}', this.value)" style="font-size:16px;">
+                        <option value="pending" ${t.status=='pending'?'selected':''}>انتظار</option>
+                        <option value="working" ${t.status=='working'?'selected':''}>جاري</option>
+                        <option value="done" ${t.status=='done'?'selected':''}>نفذ</option>
+                    </select>
+                </td>
+                ${!isLocked ? `<td><button onclick="window.deleteTask('${t.id}')" style="color:red; background:none; border:none; cursor:pointer;"><i class="fas fa-trash-alt"></i></button></td>` : ''}
+            </tr>`;
+        }).join('');
+
+        // إظهار عمود الحذف في وضع الإدارة فقط
+        document.querySelectorAll('.adm-col').forEach(c => c.style.display = isLocked ? 'none' : 'table-cell');
+
+        const prc = tasks.length ? Math.round((doneCount/tasks.length)*100) : 0;
+        document.getElementById('bar').style.width = prc + "%";
+        document.getElementById('percLabel').innerText = prc + "%";
+        document.getElementById('countLabel').innerText = tasks.length;
+    }
+
+    // تهيئة
+    document.getElementById('displayDate').innerText = new Date().toLocaleDateString('ar-SA', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+    updateDropdown();
+</script>
+</body>
+</html>
